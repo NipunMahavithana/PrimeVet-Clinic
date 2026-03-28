@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="HintTextStyle" parent="TextAppearance.MaterialComponents.Caption">
+        <item name="android:textSize">13sp</item> <!-- Hint text size -->
+        <item name="android:textColor">#FF5722</item> <!-- Optional: hint color -->
+    </style>
+</resources>

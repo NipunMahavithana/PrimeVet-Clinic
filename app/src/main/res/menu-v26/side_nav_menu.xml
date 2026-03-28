@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <group android:id="@+id/side_nav_group_main"
+        android:checkableBehavior="single">
+        <item
+            android:id="@+id/side_nav_home"
+            android:icon="@drawable/home_24"
+            android:title="Home"
+            android:checkable="true"/>
+        <item
+            android:id="@+id/side_nav_store"
+            android:icon="@drawable/store"
+            android:title="Store"
+            android:visible="true"
+            android:checkable="true"/>
+        <item
+            android:id="@+id/side_nav_cart"
+            android:icon="@drawable/shopping_cart_24"
+            android:title="Cart"
+            android:visible="true"
+            android:checkable="true"/>
+
+        <item
+            android:id="@+id/side_nav_booking"
+            android:icon="@drawable/book"
+            android:title="Booking"
+            android:visible="true"
+            android:checkable="true"/>
+
+        <item
+            android:id="@+id/side_nav_pets"
+            android:icon="@drawable/pets"
+            android:title="Pets"
+            android:visible="true"
+            android:checkable="true"/>
+
+        <item
+            android:id="@+id/side_nav_settings"
+            android:icon="@drawable/settings_24"
+            android:title="Setting"
+            android:visible="true"
+            android:checkable="true"/>
+    </group>
+
+    <group android:id="@+id/side_nav_group_auth">
+        <item
+            android:id="@+id/side_nav_login"
+            android:icon="@drawable/login_24"
+            android:title="Login"
+            android:visible="true"/>
+        <item
+            android:id="@+id/side_nav_logout"
+            android:icon="@drawable/logout_24"
+            android:title="Logout"
+            android:visible="false"/>
+    </group>
+</menu>

@@ -1,0 +1,300 @@
+package me.nipun.primevetclinic.fragment;
+
+import android.content.Intent;
+import android.content.res.ColorStateList;
+import android.graphics.Color;
+import android.os.Bundle;
+
+import androidx.activity.OnBackPressedCallback;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.fragment.app.Fragment;
+import androidx.recyclerview.widget.LinearLayoutManager;
+
+import android.view.Gravity;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import com.google.android.gms.tasks.OnSuccessListener;
+import com.google.android.material.chip.Chip;
+import com.google.android.material.chip.ChipGroup;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.firestore.CollectionReference;
+import com.google.firebase.firestore.DocumentSnapshot;
+import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.QuerySnapshot;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+import me.nipun.primevetclinic.R;
+import me.nipun.primevetclinic.activity.SignInActivity;
+import me.nipun.primevetclinic.adapter.ProductSliderAdapter;
+import me.nipun.primevetclinic.adapter.SectionAdapter;
+import me.nipun.primevetclinic.databinding.FragmentProductDetailsBinding;
+import me.nipun.primevetclinic.model.CartItem;
+import me.nipun.primevetclinic.model.Product;
+import me.nipun.primevetclinic.model.ProductStore;
+
+public class ProductDetailsFragment extends Fragment {
+
+
+    private FragmentProductDetailsBinding binding;
+    private String productId;
+    private String categoryId;
+    private int quantity = 1;
+    private int avbQuantity;
+    private String catid;
+
+    @Override
+    public void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        if (getArguments() != null) {
+            productId = getArguments().getString("productId");
+            categoryId = getArguments().getString("categoryId");
+        }
+    }
+
+    @Override
+    public View onCreateView(LayoutInflater inflater, ViewGroup container,
+                             Bundle savedInstanceState) {
+        binding = FragmentProductDetailsBinding.inflate(inflater, container, false);
+        return binding.getRoot();
+    }
+
+    @Override
+    public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
+        super.onViewCreated(view, savedInstanceState);
+
+        getActivity().findViewById(R.id.bottom_navigation_view).setVisibility(View.GONE);
+
+        getActivity().getOnBackPressedDispatcher().addCallback(getViewLifecycleOwner(), new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                requireActivity().getSupportFragmentManager().popBackStack();
+            }
+        });
+
+
+        // Load Product Details
+        FirebaseFirestore db = FirebaseFirestore.getInstance();
+        db.collection("products").whereEqualTo("productId", productId).get().addOnSuccessListener(new OnSuccessListener<QuerySnapshot>() {
+            @Override
+            public void onSuccess(QuerySnapshot qds) {
+                if (!qds.isEmpty()) {
+                    ProductStore product = qds.getDocuments().get(0).toObject(ProductStore.class);
+
+                    ProductSliderAdapter adapter = new ProductSliderAdapter(product.getImages());
+                    binding.productImageSlider.setAdapter(adapter);
+
+                    binding.dotsIndicator.attachTo(binding.productImageSlider);
+
+                    binding.productDetailsProduct.setText(product.getTitle());
+                    binding.productDetailsDescription.setText(product.getDescription());
+
+
+
+                    binding.productDetailsPrice.setText("LKR " + product.getPrice());
+
+                    binding.productDetailsAvbQty.setText(String.valueOf(product.getStockCount()));
+                    avbQuantity = product.getStockCount();
+
+
+
+                }
+            }
+        });
+
+
+        binding.productDetailsBtnMinus.setOnClickListener(v -> {
+            if (quantity > 1) {
+                quantity--;
+                binding.productDetailsQuantity.setText(String.valueOf(quantity));
+            }
+        });
+
+        binding.productDetailsBtnPlus.setOnClickListener(v -> {
+            if (quantity < avbQuantity) {
+                quantity++;
+                binding.productDetailsQuantity.setText(String.valueOf(quantity));
+            }
+        });
+
+
+        loadSimilarProduct();
+
+
+        binding.productDetailsBtnAddCart.setOnClickListener(v -> {
+
+            FirebaseAuth firebaseAuth = FirebaseAuth.getInstance();
+            if (firebaseAuth.getCurrentUser() == null) {
+                Intent intent = new Intent(getActivity(), SignInActivity.class);
+                startActivity(intent);
+            } else {
+
+                String uid = firebaseAuth.getCurrentUser().getUid();
+
+
+                CollectionReference cartRef = db.collection("users")
+                        .document(uid)
+                        .collection("cart");
+
+                // 🔍 Check if product already in cart
+                cartRef.whereEqualTo("productId", productId)
+                        .get()
+                        .addOnSuccessListener(queryDocumentSnapshots -> {
+
+                            if (!queryDocumentSnapshots.isEmpty()) {
+                                DocumentSnapshot doc = queryDocumentSnapshots.getDocuments().get(0);
+
+                                doc.getReference().update("quantity", quantity)
+                                        .addOnSuccessListener(unused -> {
+                                            Toast.makeText(getContext(),
+                                                    "Cart updated!",
+                                                    Toast.LENGTH_SHORT).show();
+                                        });
+
+                            } else {
+
+                                // 🆕 Product not in cart → ADD new
+                                CartItem cartItem = new CartItem(productId, quantity);
+
+                                cartRef.add(cartItem)
+                                        .addOnSuccessListener(unused -> {
+                                            Toast.makeText(getContext(),
+                                                    "Item added to cart!",
+                                                    Toast.LENGTH_SHORT).show();
+                                        });
+                            }
+
+
+                        });
+
+            }
+
+        });
+        }
+
+        private void loadSimilarProduct () {
+
+            FirebaseFirestore db = FirebaseFirestore.getInstance();
+            db.collection("products")
+                    .whereEqualTo("categoryId", categoryId)
+                    .get()
+                    .addOnSuccessListener(new OnSuccessListener<QuerySnapshot>() {
+                @Override
+                public void onSuccess(QuerySnapshot qds) {
+                    if (!qds.isEmpty()) {
+                        List<Product> products = qds.toObjects(Product.class);
+
+
+                        LinearLayoutManager layoutManager = new LinearLayoutManager(getContext(), LinearLayoutManager.HORIZONTAL, false);
+
+                        binding.productDetailsTopSellSection.itemSectionContainer.setLayoutManager(layoutManager);
+
+
+                        SectionAdapter adapter = new SectionAdapter(products, product -> {
+                            Bundle bundle = new Bundle();
+                            bundle.putString("productId", product.getProductId());
+                            bundle.putString("categoryId", product.getCategoryId());
+
+                            ProductDetailsFragment productDetailsFragment = new ProductDetailsFragment();
+                            productDetailsFragment.setArguments(bundle);
+
+                            getParentFragmentManager().beginTransaction().replace(R.id.fragment_container, productDetailsFragment).addToBackStack(null).commit();
+                        });
+
+                        binding.productDetailsTopSellSection.itemSectionTitle.setText("More Products");
+                        binding.productDetailsTopSellSection.itemSectionContainer.setAdapter(adapter);
+
+                    }
+                }
+            });
+
+        }
+
+//    private void renderAttribute(Product.Attribute attribute, ViewGroup container) {
+//        LinearLayout row = new LinearLayout(getContext());
+//        row.setOrientation(LinearLayout.HORIZONTAL);
+//
+//
+//        //Create Label
+//        TextView label = new TextView(getContext());
+//        LinearLayout.LayoutParams layoutParams = new LinearLayout.LayoutParams(100, ViewGroup.LayoutParams.WRAP_CONTENT);
+//
+//        layoutParams.gravity = Gravity.CENTER_VERTICAL;
+//        label.setLayoutParams(layoutParams);
+//
+//        label.setText(attribute.getName());
+//
+//        row.addView(label);
+//
+//        //Create Options
+//        ChipGroup group = new ChipGroup(getContext());
+//
+//
+//        group.setSelectionRequired(true);
+//        group.setSingleSelection(true);
+//
+//        attribute.getValues().forEach(value -> {
+//            Chip chip = new Chip(getContext());
+//            chip.setCheckable(true);
+//            chip.setChipStrokeWidth(3f);
+//
+//            chip.setTag(value);
+//
+//            if ("color".equals(attribute.getType())) {
+//                chip.setChipBackgroundColor(ColorStateList.valueOf(Color.parseColor(value)));
+//            } else {
+//                chip.setText(value);
+//            }
+//
+//            group.addView(chip);
+//        });
+//
+//        row.addView(group);
+//
+//        container.addView(row);
+
+//        attributeGroups.put(attribute.getName(), group);
+
+//    }
+
+//    private List<CartItem.Attribute> getFinalSelections() {
+//
+//        List<CartItem.Attribute> attributes = new ArrayList<>();
+
+//        for (Map.Entry<String, ChipGroup> entry : attributeGroups.entrySet()) {
+//            String attributeName = entry.getKey();
+//            ChipGroup chipGroup = entry.getValue();
+//
+//            int checkedChipId = chipGroup.getCheckedChipId();
+//            if (checkedChipId != -1) {
+//                Chip chip = getView().findViewById(checkedChipId);
+//                String value = chip.getTag().toString();
+//
+//                attributes.add(new CartItem.Attribute(attributeName, value));
+//            }
+//        }
+
+
+//        return attributes;
+//    }
+
+        @Override
+        public void onStop () {
+            super.onStop();
+            getActivity().findViewById(R.id.bottom_navigation_view).setVisibility(View.VISIBLE);
+        }
+
+        @Override
+        public void onResume () {
+            super.onResume();
+            getActivity().findViewById(R.id.bottom_navigation_view).setVisibility(View.GONE);
+        }
+    }
